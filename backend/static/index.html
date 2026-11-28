@@ -3,16 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Keif's Picks — NFL player props</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>keif picks — NFL player props</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          fontFamily: { sans: ['"Times New Roman"', 'Times', 'serif'] },
           colors: {
             ink: { 950: '#0b0c0e', 900: '#111316', 850: '#16191d', 800: '#1d2126', 700: '#2a2f36', 600: '#3a414a' },
           },
@@ -21,15 +18,15 @@
     };
   </script>
   <style>
-    body { background: #0b0c0e; color: #e6e8eb; }
+    body { background: #0b0c0e; color: #e6e8eb; font-family: "Times New Roman", Times, serif; }
     .num { font-variant-numeric: tabular-nums; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-thumb { background: #2a2f36; border-radius: 4px; }
     ::-webkit-scrollbar-track { background: transparent; }
     details > summary { list-style: none; }
     details > summary::-webkit-details-marker { display: none; }
-    .game-btn[aria-current="true"] { background: #1d2126; box-shadow: inset 2px 0 0 #3b82f6; }
-    .view-btn[aria-selected="true"] { color: #fff; box-shadow: inset 0 -2px 0 #3b82f6; }
+    .game-btn[aria-current="true"] { background: #1d2126; box-shadow: inset 2px 0 0 #d7dce2; }
+    .view-btn[aria-selected="true"] { color: #fff; box-shadow: inset 0 -2px 0 #d7dce2; }
     select, input { color-scheme: dark; }
   </style>
 </head>
@@ -38,13 +35,34 @@
   <header class="border-b border-ink-800 bg-ink-950">
     <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
       <a href="/" class="flex items-center gap-2.5 shrink-0">
-        <svg class="w-7 h-7" viewBox="0 0 220 280" aria-hidden="true">
-          <circle cx="110" cy="150" r="92" fill="none" stroke="#3b82f6" stroke-width="26"/>
-          <path fill="#3b82f6" d="M110,10 L83.3,144.5 L28,270 L54.7,135.5 Z"/>
-          <path fill="#3b82f6" d="M110,10 L136.7,144.5 L192,270 L165.3,135.5 Z"/>
-          <path fill="#3b82f6" d="M48,178 L66,163 L154,163 L172,178 L154,193 L66,193 Z"/>
+        <!-- Chrome ring + four-point star mark -->
+        <svg class="w-9 h-9" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset=".3" stop-color="#8e969f"/>
+              <stop offset=".5" stop-color="#f4f6f8"/>
+              <stop offset=".72" stop-color="#555c64"/>
+              <stop offset="1" stop-color="#e6eaee"/>
+            </linearGradient>
+            <linearGradient id="chrome-star" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f7f9fb"/>
+              <stop offset=".45" stop-color="#6c737b"/>
+              <stop offset=".6" stop-color="#dfe3e7"/>
+              <stop offset="1" stop-color="#3d434a"/>
+            </linearGradient>
+            <mask id="ring-gap">
+              <rect width="64" height="64" fill="#fff"/>
+              <circle cx="41" cy="36" r="6.5" fill="#000"/>
+            </mask>
+          </defs>
+          <!-- tilted ring, tapering toward the lower left, broken where the star crosses it -->
+          <path mask="url(#ring-gap)" transform="rotate(-27 32 30)" fill="url(#chrome)" fill-rule="evenodd"
+                d="M4 30a28 9.5 0 1 0 56 0a28 9.5 0 1 0 -56 0Z M6.2 31a26.4 7 0 1 0 52.8 0a26.4 7 0 1 0 -52.8 0Z"/>
+          <!-- four-point star with concave sides: long lower spike, thin upper one -->
+          <path fill="url(#chrome-star)" d="M38.5 17 C39.4 31.5 43.5 34.6 61 33.5 C44.6 36.6 42.4 38.6 50 59 C40.6 41.4 37.6 38.8 21 38.6 C35.8 36 38.6 32.4 38.5 17Z"/>
         </svg>
-        <span class="hidden min-[400px]:inline font-semibold text-[15px] text-white tracking-tight">Keif's Picks</span>
+        <span class="hidden min-[400px]:inline text-[19px] text-white tracking-tight">keif picks</span>
         <span id="week-badge" class="hidden sm:inline text-xs text-slate-400 border-l border-ink-700 pl-2.5 ml-0.5"></span>
       </a>
       <nav class="flex h-full items-stretch gap-4 sm:gap-5 text-sm text-slate-400 whitespace-nowrap" role="tablist">
@@ -177,7 +195,7 @@
   <footer class="border-t border-ink-800 py-4 px-4 sm:px-6 text-xs text-slate-500">
     <div class="max-w-[1400px] mx-auto flex flex-col sm:flex-row justify-between gap-2">
       <p>Projections are statistical estimates, not guarantees. Not betting advice.</p>
-      <p>Keif's Picks <span id="footer-season"></span></p>
+      <p>keif picks <span id="footer-season"></span></p>
     </div>
   </footer>
 
