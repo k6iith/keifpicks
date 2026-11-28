@@ -1,514 +1,578 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KEIFS PICKS | NFL Player Prop Analytics & 2026 Predictions</title>
+  <title>keif picks — NFL player props</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: {
-            sans: ['Helvetica', 'Arial', 'sans-serif'],
-            mono: ['Helvetica', 'Arial', 'sans-serif'],
-          },
+          fontFamily: { sans: ['"Times New Roman"', 'Times', 'serif'] },
           colors: {
-            slate: {
-              850: '#0a0a0a',
-              900: '#000000',
-              950: '#000000'
-            }
-          }
-        }
-      }
-    }
+            ink: { 950: '#0b0c0e', 900: '#111316', 850: '#16191d', 800: '#1d2126', 700: '#2a2f36', 600: '#3a414a' },
+          },
+        },
+      },
+    };
   </script>
   <style>
-    body { background-color: #000000; color: #f3f4f6; font-family: 'Helvetica', 'Arial', sans-serif; }
-    .table-row-hover:hover { background-color: rgba(20, 20, 20, 0.6); }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #000000; }
-    ::-webkit-scrollbar-thumb { background: #333333; border-radius: 3px; }
+    body { background: #0b0c0e; color: #e6e8eb; font-family: "Times New Roman", Times, serif; }
+    .num { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #2a2f36; border-radius: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    .game-btn[aria-current="true"] { background: #1d2126; box-shadow: inset 2px 0 0 #d7dce2; }
+    .view-btn[aria-selected="true"] { color: #fff; box-shadow: inset 0 -2px 0 #d7dce2; }
+    select, input { color-scheme: dark; }
   </style>
 </head>
-<body class="bg-black text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-500 selection:text-black">
+<body class="min-h-screen flex flex-col antialiased text-[14px]">
 
-  <!-- HEADER NAVIGATION -->
-  <header class="sticky top-0 z-50 border-b border-slate-800/80 bg-black/95 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-6">
-        <a href="/" class="flex items-center space-x-2.5">
-          <svg class="w-9 h-9 flex-shrink-0" viewBox="0 0 220 280" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <filter id="sprayEdge" x="-20%" y="-20%" width="140%" height="140%">
-                <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="noise"/>
-                <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
-              </filter>
-            </defs>
-            <g filter="url(#sprayEdge)">
-              <circle cx="110" cy="150" r="92" fill="none" stroke="#3b82f6" stroke-width="26"/>
-              <path fill="#3b82f6" d="M110,10 L83.3,144.5 L28,270 L54.7,135.5 Z"/>
-              <path fill="#3b82f6" d="M110,10 L136.7,144.5 L192,270 L165.3,135.5 Z"/>
-              <path fill="#3b82f6" d="M48,178 L66,163 L154,163 L172,178 L154,193 L66,193 Z"/>
-              <path fill="#3b82f6" d="M198,108 L224,96 L206,128 Z"/>
-              <path fill="#3b82f6" d="M10,205 L25,222 L2,228 Z"/>
-            </g>
-          </svg>
-          <span class="font-extrabold text-xl tracking-wider text-blue-500">KEIFS PICKS</span>
-          <span class="bg-blue-950/80 text-blue-400 text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full border border-blue-800/50" id="week-badge">LIVE</span>
-        </a>
-        <nav class="hidden md:flex space-x-1 text-sm font-medium text-slate-400">
-          <button onclick="switchTab('props')" id="tab-props" class="px-3 py-1.5 rounded-md text-white bg-slate-800/80">Prop Projections</button>
-          <button onclick="switchTab('matchups')" id="tab-matchups" class="px-3 py-1.5 rounded-md hover:text-white transition-colors">Matchups</button>
-          <button onclick="switchTab('passing')" id="tab-passing" class="px-3 py-1.5 rounded-md hover:text-white transition-colors">Passing</button>
-          <button onclick="switchTab('rushing')" id="tab-rushing" class="px-3 py-1.5 rounded-md hover:text-white transition-colors">Rushing</button>
-          <button onclick="switchTab('receiving')" id="tab-receiving" class="px-3 py-1.5 rounded-md hover:text-white transition-colors">Receiving</button>
-          <button onclick="switchTab('performance')" id="tab-performance" class="px-3 py-1.5 rounded-md hover:text-white transition-colors">Model Metrics</button>
-        </nav>
-      </div>
-      <div class="flex items-center space-x-4">
-        <div class="flex items-center space-x-2 text-xs text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg font-mono">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span id="last-updated">2024-2025 Telemetry Baseline</span>
-        </div>
-        <a href="/docs" target="_blank" class="text-xs text-slate-400 hover:text-emerald-400 border border-slate-800 px-3 py-1.5 rounded-lg transition-colors">API Specs</a>
-      </div>
+  <header class="border-b border-ink-800 bg-ink-950">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 shrink-0">
+        <!-- Chrome ring + four-point star mark -->
+        <svg class="w-9 h-9" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset=".3" stop-color="#8e969f"/>
+              <stop offset=".5" stop-color="#f4f6f8"/>
+              <stop offset=".72" stop-color="#555c64"/>
+              <stop offset="1" stop-color="#e6eaee"/>
+            </linearGradient>
+            <linearGradient id="chrome-star" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f7f9fb"/>
+              <stop offset=".45" stop-color="#6c737b"/>
+              <stop offset=".6" stop-color="#dfe3e7"/>
+              <stop offset="1" stop-color="#3d434a"/>
+            </linearGradient>
+            <mask id="ring-gap">
+              <rect width="64" height="64" fill="#fff"/>
+              <circle cx="41" cy="36" r="6.5" fill="#000"/>
+            </mask>
+          </defs>
+          <!-- tilted ring, tapering toward the lower left, broken where the star crosses it -->
+          <path mask="url(#ring-gap)" transform="rotate(-27 32 30)" fill="url(#chrome)" fill-rule="evenodd"
+                d="M4 30a28 9.5 0 1 0 56 0a28 9.5 0 1 0 -56 0Z M6.2 31a26.4 7 0 1 0 52.8 0a26.4 7 0 1 0 -52.8 0Z"/>
+          <!-- four-point star with concave sides: long lower spike, thin upper one -->
+          <path fill="url(#chrome-star)" d="M38.5 17 C39.4 31.5 43.5 34.6 61 33.5 C44.6 36.6 42.4 38.6 50 59 C40.6 41.4 37.6 38.8 21 38.6 C35.8 36 38.6 32.4 38.5 17Z"/>
+        </svg>
+        <span class="hidden min-[400px]:inline text-[19px] text-white tracking-tight">keif picks</span>
+        <span id="week-badge" class="hidden sm:inline text-xs text-slate-400 border-l border-ink-700 pl-2.5 ml-0.5"></span>
+      </a>
+      <nav class="flex h-full items-stretch gap-4 sm:gap-5 text-sm text-slate-400 whitespace-nowrap" role="tablist">
+        <button class="view-btn hover:text-white" role="tab" data-view="props" aria-selected="true"><span class="sm:hidden">Props</span><span class="hidden sm:inline">All props</span></button>
+        <button class="view-btn hover:text-white" role="tab" data-view="optimal"><span class="sm:hidden">Optimal</span><span class="hidden sm:inline">Optimal plays</span> <span id="optimal-count" class="ml-1 text-xs text-slate-500 num"></span></button>
+        <button class="view-btn hover:text-white" role="tab" data-view="model">Model</button>
+      </nav>
+      <a href="/docs" target="_blank" class="hidden md:block text-xs text-slate-500 hover:text-slate-300">API docs</a>
     </div>
   </header>
 
-  <!-- HERO BANNER -->
-  <div class="border-b border-slate-800/60 bg-gradient-to-b from-slate-900/50 via-slate-950 to-slate-950 py-8 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-6">
-      <div>
-        <p class="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-1">PROBABILISTIC MACHINE LEARNING • 2025 BASELINE → 2026 SEASON</p>
-        <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">NFL PLAYER & MATCHUP PROJECTIONS</h1>
-        <p class="mt-2 text-sm sm:text-base text-slate-400 max-w-2xl">
-          HistGradientBoosting predictive model trained on 2024–2025 official NFL telemetry with player headshots, team logos, and matchup context to inform 2026 season projections.
-        </p>
-      </div>
-      <!-- STAT COUNTERS -->
-      <div class="grid grid-cols-3 gap-3">
-        <div class="bg-slate-900/80 border border-slate-800/80 p-3 rounded-xl min-w-[110px]">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">2026-2027 Props</div>
-          <div class="text-xl font-bold text-emerald-400 font-mono mt-0.5" id="stat-props-count">24,000+</div>
+  <div class="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row gap-5">
+
+    <!-- Schedule column: games grouped by date and kickoff time -->
+    <aside class="lg:w-64 shrink-0">
+      <div class="lg:sticky lg:top-5">
+        <div class="flex items-baseline justify-between mb-2 px-1">
+          <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Schedule</h2>
+          <span id="schedule-meta" class="text-xs text-slate-500 num"></span>
         </div>
-        <div class="bg-slate-900/80 border border-slate-800/80 p-3 rounded-xl min-w-[110px]">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">Active Roster</div>
-          <div class="text-xl font-bold text-white font-mono mt-0.5" id="stat-players-count">3,089</div>
-        </div>
-        <div class="bg-slate-900/80 border border-slate-800/80 p-3 rounded-xl min-w-[110px]">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">NFL Games</div>
-          <div class="text-xl font-bold text-cyan-400 font-mono mt-0.5" id="stat-games-count">570</div>
+        <div class="border border-ink-800 rounded-lg bg-ink-900 overflow-hidden">
+          <button class="game-btn w-full text-left px-3 py-2.5 text-sm hover:bg-ink-850 border-b border-ink-800" data-game="ALL" aria-current="true">
+            All games
+          </button>
+          <div id="schedule" class="max-h-72 lg:max-h-[calc(100vh-9rem)] overflow-y-auto">
+            <div class="px-3 py-6 text-sm text-slate-500">Loading schedule…</div>
+          </div>
         </div>
       </div>
-    </div>
+    </aside>
+
+    <main class="flex-1 min-w-0 space-y-4">
+
+      <div id="summary" class="text-sm text-slate-400 num"></div>
+
+      <!-- ALL PROPS -->
+      <section id="view-props" class="space-y-3">
+        <div class="flex flex-col md:flex-row gap-2">
+          <input id="search-input" type="search" placeholder="Search player or team"
+                 class="flex-1 min-w-0 bg-ink-900 border border-ink-800 rounded-md px-3 py-2 text-sm placeholder-slate-500 focus:outline-none focus:border-ink-600">
+          <div class="flex flex-wrap gap-2">
+            <select id="position-filter" class="bg-ink-900 border border-ink-800 rounded-md px-2.5 py-2 text-sm text-slate-300 focus:outline-none focus:border-ink-600">
+              <option value="ALL">All positions</option>
+              <option>QB</option><option>RB</option><option>WR</option><option>TE</option>
+            </select>
+            <select id="prop-type-filter" class="bg-ink-900 border border-ink-800 rounded-md px-2.5 py-2 text-sm text-slate-300 focus:outline-none focus:border-ink-600">
+              <option value="ALL">All markets</option>
+              <option value="passing_yards">Passing yards</option>
+              <option value="passing_tds">Passing TDs</option>
+              <option value="rushing_yards">Rushing yards</option>
+              <option value="rushing_attempts">Rushing attempts</option>
+              <option value="receiving_yards">Receiving yards</option>
+              <option value="receptions">Receptions</option>
+              <option value="anytime_td">Anytime TD</option>
+            </select>
+            <select id="rating-filter" class="bg-ink-900 border border-ink-800 rounded-md px-2.5 py-2 text-sm text-slate-300 focus:outline-none focus:border-ink-600">
+              <option value="ALL">All ratings</option>
+              <option value="optimal">Optimal</option>
+              <option value="lean">Lean</option>
+              <option value="not_optimal">Not optimal</option>
+            </select>
+            <select id="sort-select" class="bg-ink-900 border border-ink-800 rounded-md px-2.5 py-2 text-sm text-slate-300 focus:outline-none focus:border-ink-600">
+              <option value="kickoff">Sort: kickoff</option>
+              <option value="score">Sort: play score</option>
+              <option value="edge">Sort: edge vs line</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="relative border border-ink-800 rounded-lg bg-ink-900 overflow-x-auto">
+          <table class="w-full text-left text-sm whitespace-nowrap">
+            <thead class="text-xs text-slate-500 border-b border-ink-800">
+              <tr>
+                <th class="font-medium py-2.5 px-3">Player</th>
+                <th class="font-medium py-2.5 px-3">Kickoff</th>
+                <th class="font-medium py-2.5 px-3">Market</th>
+                <th class="font-medium py-2.5 px-3 text-right">Projection</th>
+                <th class="font-medium py-2.5 px-3 text-right">Line</th>
+                <th class="font-medium py-2.5 px-3 text-right">Edge</th>
+                <th class="font-medium py-2.5 px-3 text-right">Over</th>
+                <th class="font-medium py-2.5 px-3">Rating</th>
+                <th class="font-medium py-2.5 px-3"><span class="sr-only">Details</span></th>
+              </tr>
+            </thead>
+            <tbody id="props-table-body" class="num">
+              <tr><td colspan="9" class="py-12 text-center text-slate-500">Loading projections…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="table-footnote" class="text-xs text-slate-500"></div>
+      </section>
+
+      <!-- OPTIMAL PLAYS -->
+      <section id="view-optimal" class="space-y-5" hidden>
+        <div id="potw-container"></div>
+        <div class="flex items-center justify-between gap-3">
+          <p class="text-sm text-slate-400">Every play the model rates <span class="text-emerald-400">Optimal</span>.</p>
+          <select id="optimal-sort" class="bg-ink-900 border border-ink-800 rounded-md px-2.5 py-1.5 text-sm text-slate-300 focus:outline-none">
+            <option value="kickoff">Group by kickoff</option>
+            <option value="score">Rank by play score</option>
+          </select>
+        </div>
+        <div id="optimal-list" class="space-y-6"></div>
+      </section>
+
+      <!-- MODEL -->
+      <section id="view-model" class="space-y-4" hidden>
+        <div>
+          <h2 class="text-base font-semibold text-white">Model accuracy</h2>
+          <p class="text-sm text-slate-400 mt-1">Walk-forward, out-of-sample error on 2022–2025 weekly data. Gradient-boosted models (scikit-learn HistGradientBoosting), retrained weekly.</p>
+        </div>
+        <div class="border border-ink-800 rounded-lg bg-ink-900 overflow-hidden">
+          <table class="w-full text-sm num">
+            <thead class="text-xs text-slate-500 border-b border-ink-800">
+              <tr><th class="text-left font-medium py-2.5 px-4">Market</th><th class="text-right font-medium py-2.5 px-4">MAE</th><th class="text-right font-medium py-2.5 px-4">RMSE</th></tr>
+            </thead>
+            <tbody class="divide-y divide-ink-800">
+              <tr><td class="py-2.5 px-4">Passing yards</td><td class="text-right px-4">12.5</td><td class="text-right px-4">37.7</td></tr>
+              <tr><td class="py-2.5 px-4">Rushing yards</td><td class="text-right px-4">9.6</td><td class="text-right px-4">19.3</td></tr>
+              <tr><td class="py-2.5 px-4">Receiving yards</td><td class="text-right px-4">16.3</td><td class="text-right px-4">23.5</td></tr>
+              <tr><td class="py-2.5 px-4">Receptions</td><td class="text-right px-4">1.2</td><td class="text-right px-4">1.7</td></tr>
+              <tr><td class="py-2.5 px-4">Anytime TD</td><td class="text-right px-4 text-slate-400" colspan="2">Brier 0.149, calibrated</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
   </div>
 
-  <!-- MAIN DASHBOARD CONTENT -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-    <!-- PLAY OF THE WEEK -->
-    <div id="potw-container"></div>
-
-    <!-- SEARCH & CONTROLS TOOLBAR -->
-    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 shadow-lg">
-      <div class="relative flex-1 max-w-md">
-        <input type="text" id="search-input" oninput="filterTable()" placeholder="Search player name, team, or opponent (e.g. Mahomes, KC, Jefferson, DET)..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors">
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <select id="position-filter" onchange="filterTable()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-emerald-500 font-mono">
-          <option value="ALL">All Positions</option>
-          <option value="QB">QB</option>
-          <option value="RB">RB</option>
-          <option value="WR">WR</option>
-          <option value="TE">TE</option>
-        </select>
-        <select id="rating-filter" onchange="filterTable()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-emerald-500 font-mono">
-          <option value="ALL">All Ratings</option>
-          <option value="optimal">Optimal</option>
-          <option value="lean">Lean</option>
-          <option value="not_optimal">Not Optimal</option>
-        </select>
-        <select id="prop-type-filter" onchange="filterTable()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-emerald-500 font-mono">
-          <option value="ALL">All Prop Types</option>
-          <option value="passing_yards">Passing Yards</option>
-          <option value="passing_tds">Passing TDs</option>
-          <option value="rushing_yards">Rushing Yards</option>
-          <option value="rushing_attempts">Rushing Attempts</option>
-          <option value="receiving_yards">Receiving Yards</option>
-          <option value="receptions">Receptions</option>
-        </select>
-        <button onclick="loadData()" class="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-lg text-sm transition-colors border border-slate-700 font-medium">
-          <span>🔄</span>
-          <span>Refresh</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- PROP TABLE CONTAINER -->
-    <div id="table-container" class="border border-slate-800 rounded-xl bg-slate-900/40 overflow-hidden shadow-2xl">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm whitespace-nowrap">
-          <thead class="bg-slate-950/90 border-b border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
-            <tr>
-              <th scope="col" class="py-3.5 px-4">Player & Headshot</th>
-              <th scope="col" class="py-3.5 px-3 text-center">Team & Logo</th>
-              <th scope="col" class="py-3.5 px-3 text-center">Matchup & Opponent</th>
-              <th scope="col" class="py-3.5 px-3 text-center">Prop Metric</th>
-              <th scope="col" class="py-3.5 px-4 text-right">Model Projection</th>
-              <th scope="col" class="py-3.5 px-4 text-right">Sportsbook Line</th>
-              <th scope="col" class="py-3.5 px-4 text-right">Difference</th>
-              <th scope="col" class="py-3.5 px-4 text-center">Over / Under %</th>
-              <th scope="col" class="py-3.5 px-3 text-center">Play Rating</th>
-              <th scope="col" class="py-3.5 px-3 text-center">Confidence</th>
-              <th scope="col" class="py-3.5 px-3 text-center">Sample & Factors</th>
-            </tr>
-          </thead>
-          <tbody id="props-table-body" class="divide-y divide-slate-800/60 font-mono text-xs">
-            <tr>
-              <td colspan="11" class="text-center py-16 text-slate-500 font-sans">
-                <div class="inline-block animate-spin mr-2">⚡</div> Loading player prop projections & matchup data...
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- MODEL PERFORMANCE SECTION -->
-    <div id="performance-section" class="space-y-4 pt-4">
-      <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
-        <div>
-          <h2 class="text-xl font-extrabold tracking-tight text-white">Model Validation & 2026 Projection Engine</h2>
-          <p class="text-xs text-slate-400 mt-0.5">Walk-forward out-of-sample performance backtested across 2022-2025 weekly datasets</p>
-        </div>
-        <span class="text-xs font-mono bg-slate-900 border border-slate-800 text-emerald-400 px-3 py-1 rounded-md">HistGradientBoosting v1.0</span>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="metrics-grid">
-        <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-xl">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold font-mono">Passing Yards</div>
-          <div class="text-2xl font-black text-white font-mono mt-1">12.5 <span class="text-xs font-normal text-slate-400">yds</span></div>
-          <div class="text-xs text-emerald-400 font-mono mt-1">MAE • RMSE: 37.7</div>
-        </div>
-        <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-xl">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold font-mono">Rushing Yards</div>
-          <div class="text-2xl font-black text-white font-mono mt-1">9.6 <span class="text-xs font-normal text-slate-400">yds</span></div>
-          <div class="text-xs text-emerald-400 font-mono mt-1">MAE • RMSE: 19.3</div>
-        </div>
-        <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-xl">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold font-mono">Receiving Yards</div>
-          <div class="text-2xl font-black text-white font-mono mt-1">16.3 <span class="text-xs font-normal text-slate-400">yds</span></div>
-          <div class="text-xs text-emerald-400 font-mono mt-1">MAE • RMSE: 23.5</div>
-        </div>
-        <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-xl">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold font-mono">Receptions</div>
-          <div class="text-2xl font-black text-white font-mono mt-1">1.2 <span class="text-xs font-normal text-slate-400">rec</span></div>
-          <div class="text-xs text-emerald-400 font-mono mt-1">MAE • RMSE: 1.7</div>
-        </div>
-        <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-xl">
-          <div class="text-[11px] text-slate-500 uppercase tracking-wider font-semibold font-mono">Anytime TD</div>
-          <div class="text-2xl font-black text-white font-mono mt-1">0.149</div>
-          <div class="text-xs text-cyan-400 font-mono mt-1">Brier Score • Calibrated</div>
-        </div>
-      </div>
-    </div>
-
-  </main>
-
-  <!-- FOOTER -->
-  <footer class="mt-auto border-t border-slate-800/80 bg-slate-950 py-4 px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
-    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-      <p class="text-slate-400">
-        ⚠️ <strong>Important Notice:</strong> Model probabilities are statistical estimates, not guarantees. Sports outcomes contain substantial randomness.
-      </p>
-      <p class="text-slate-600 font-mono">KEIFS PICKS • <span id="footer-season"></span>NFL Machine Intelligence Engine</p>
+  <footer class="border-t border-ink-800 py-4 px-4 sm:px-6 text-xs text-slate-500">
+    <div class="max-w-[1400px] mx-auto flex flex-col sm:flex-row justify-between gap-2">
+      <p>Projections are statistical estimates, not guarantees. Not betting advice.</p>
+      <p>keif picks <span id="footer-season"></span></p>
     </div>
   </footer>
 
   <script>
-    let allProps = [];
+    const state = { props: [], games: [], game: 'ALL', view: 'props' };
+    const FALLBACK_HEADSHOT = 'https://a.espncdn.com/i/headshots/nfl/players/full/0.png';
+    const MARKETS = {
+      passing_yards: 'Pass yds', passing_tds: 'Pass TDs', rushing_yards: 'Rush yds',
+      rushing_attempts: 'Rush att', receiving_yards: 'Rec yds', receptions: 'Receptions', anytime_td: 'Anytime TD',
+    };
+    const RATING = {
+      optimal: ['Optimal', 'text-emerald-400'],
+      lean: ['Lean', 'text-amber-400'],
+      not_optimal: ['Not optimal', 'text-slate-500'],
+    };
+    const RATING_RANK = { optimal: 0, lean: 1, not_optimal: 2 };
 
-    // Header badge follows whatever week the backend is serving, so it
-    // advances on its own every week (it used to be hardcoded to week 3).
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtOdds = o => o == null ? '' : (o > 0 ? '+' + o : String(o));
+    const fmtNum = (v, d = 1) => v == null ? '—' : Number(v).toFixed(d);
+
+    // Kickoff times come from nflverse as naive US-Eastern timestamps, so they
+    // are read field by field rather than through Date's timezone conversion.
+    function parseKickoff(s) {
+      if (!s) return null;
+      const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+      if (!m) return null;
+      const [, y, mo, d, h, mi] = m.map(Number);
+      return { y, mo, d, h, mi, key: s.slice(0, 16), dayKey: s.slice(0, 10) };
+    }
+    const kDate = k => new Date(Date.UTC(k.y, k.mo - 1, k.d));
+    const fmtDay = k => kDate(k).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    const fmtDayShort = k => kDate(k).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    function fmtTime(k) {
+      const h12 = ((k.h + 11) % 12) + 1;
+      return h12 + ':' + String(k.mi).padStart(2, '0') + ' ' + (k.h < 12 ? 'AM' : 'PM') + ' ET';
+    }
+
+    // ---- data -------------------------------------------------------------
+
+    // Header label follows whatever week the backend serves (/api/week).
     async function loadWeekBadge() {
       try {
         const res = await fetch('/api/week');
         if (!res.ok) return;
         const w = await res.json();
-        document.getElementById('week-badge').textContent = w.season + ' WEEK ' + w.week + ' LIVE';
-        document.getElementById('footer-season').textContent = w.season + ' ';
-      } catch (err) {
-        console.error('Failed to load current week:', err);
-      }
-    }
-
-    async function loadPlayOfWeek() {
-      const container = document.getElementById('potw-container');
-      try {
-        const res = await fetch('/api/props/play-of-the-week');
-        if (!res.ok) {
-          container.innerHTML = res.status === 404
-            ? '<div class="text-xs text-slate-500 font-sans px-1">🎲 No Play of the Week yet: it only uses plays rated Optimal, and there aren\'t enough this week.</div>'
-            : '';
-          return;
-        }
-        const potw = await res.json();
-        if (!potw.legs || potw.legs.length === 0) { container.innerHTML = ''; return; }
-
-        const oddsStr = potw.combined_american_odds > 0 ? '+' + potw.combined_american_odds : String(potw.combined_american_odds);
-        const impliedPct = Math.round(potw.combined_probability * 1000) / 10;
-
-        const legPickLabel = (p) => {
-          const typeLabel = p.prop_type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-          if (p.prop_type === 'anytime_td') return 'Anytime TD';
-          const sideLabel = p.pick === 'over' ? 'Over' : 'Under';
-          return typeLabel + ' ' + sideLabel + ' ' + (p.line !== null && p.line !== undefined ? p.line : '');
-        };
-
-        const legsHtml = potw.legs.map(leg => {
-          const playerName = (leg.player && leg.player.full_name) ? leg.player.full_name : 'Unknown';
-          const teamAbbr = (leg.team && leg.team.abbreviation) ? leg.team.abbreviation : '-';
-          const oppAbbr = (leg.opponent && leg.opponent.abbreviation) ? leg.opponent.abbreviation : '-';
-          const headshot = (leg.player && leg.player.headshot_url) ? leg.player.headshot_url : 'https://a.espncdn.com/i/headshots/nfl/players/full/0.png';
-          const legOdds = leg.american_odds > 0 ? '+' + leg.american_odds : String(leg.american_odds);
-          const legProb = Math.round(leg.model_probability * 100);
-          return '<div class="flex items-center justify-between gap-3 bg-black/60 border border-slate-800 rounded-lg px-3 py-2.5">' +
-            '<div class="flex items-center gap-2.5 min-w-0">' +
-              '<img src="' + headshot + '" alt="' + playerName + '" class="w-8 h-8 rounded-full bg-slate-900 object-cover border border-slate-700/60 flex-shrink-0" onerror="this.onerror=null;this.src=\'https://a.espncdn.com/i/headshots/nfl/players/full/0.png\';">' +
-              '<div class="min-w-0">' +
-                '<div class="text-sm font-bold text-white truncate">' + playerName + '</div>' +
-                '<div class="text-[10px] text-slate-500 font-mono">' + teamAbbr + ' vs ' + oppAbbr + ' • ' + legPickLabel(leg) + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="text-right flex-shrink-0">' +
-              '<div class="text-sm font-bold text-blue-400 font-mono">' + legOdds + '</div>' +
-              '<div class="text-[10px] text-slate-500 font-mono">' + legProb + '% model</div>' +
-            '</div>' +
-          '</div>';
-        }).join('');
-
-        container.innerHTML =
-          '<div class="bg-gradient-to-b from-blue-950/40 via-black to-black border border-blue-900/60 rounded-xl p-4 sm:p-5 shadow-lg">' +
-            '<div class="flex flex-wrap items-center justify-between gap-3 mb-3">' +
-              '<div class="flex items-center gap-2">' +
-                '<span class="text-xl">🔥</span>' +
-                '<h2 class="text-sm font-extrabold uppercase tracking-widest text-blue-400">Play of the Week</h2>' +
-              '</div>' +
-              '<div class="text-right">' +
-                '<div class="text-2xl font-black text-blue-400 font-mono leading-none">' + oddsStr + '</div>' +
-                '<div class="text-[10px] text-slate-500 font-mono mt-0.5">' + potw.leg_count + '-leg parlay • ' + impliedPct + '% model probability</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">' + legsHtml + '</div>' +
-            '<p class="text-[10px] text-slate-500 mt-3">🎲 Plays rated Optimal this week, combined to land near +300–+500. ' + potw.disclaimer + ' Not betting advice — please gamble responsibly.</p>' +
-          '</div>';
-      } catch (err) {
-        console.error('Failed to load play of the week:', err);
-        container.innerHTML = '';
-      }
+        $('week-badge').textContent = w.season + ' · Week ' + w.week;
+        $('footer-season').textContent = '· ' + w.season + ' season';
+      } catch (err) { console.error('week', err); }
     }
 
     async function loadData() {
       try {
         const res = await fetch('/api/props/today?sort_by=projection&limit=2000');
         const data = await res.json();
-        allProps = data.props || [];
-        document.getElementById('stat-props-count').innerText = allProps.length.toLocaleString();
-        const uniquePlayers = new Set(allProps.map(p => p.player && p.player.id)).size;
-        document.getElementById('stat-players-count').innerText = uniquePlayers.toLocaleString();
-        const uniqueGames = new Set(allProps.map(p => p.game && p.game.id)).size;
-        document.getElementById('stat-games-count').innerText = uniqueGames.toLocaleString();
-        if (allProps.length > 0 && allProps[0].last_updated) {
-          document.getElementById('last-updated').innerText = 'Updated: ' + new Date(allProps[0].last_updated).toLocaleString();
-        }
-        filterTable();
+        state.props = data.props || [];
+        buildGames();
+        renderSchedule();
+        renderAll();
       } catch (err) {
-        console.error('Failed to load props:', err);
-        document.getElementById('props-table-body').innerHTML = '<tr><td colspan="11" class="text-center py-12 text-red-400 font-sans">Unable to connect to PROPCAST API. Ensure backend server is running.</td></tr>';
+        console.error('props', err);
+        $('props-table-body').innerHTML = '<tr><td colspan="9" class="py-12 text-center text-red-400">Couldn\'t reach the API. Is the backend running?</td></tr>';
+        $('schedule').innerHTML = '<div class="px-3 py-6 text-sm text-slate-500">No schedule available.</div>';
       }
     }
 
-    function renderTable(props) {
-      const tbody = document.getElementById('props-table-body');
-      if (!props || props.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="11" class="text-center py-12 text-slate-500 font-sans">No projections found matching your criteria.</td></tr>';
+    // One entry per game, built from the props so every listed game has props.
+    function buildGames() {
+      const byId = new Map();
+      for (const p of state.props) {
+        if (!p.game) continue;
+        let g = byId.get(p.game.id);
+        if (!g) {
+          g = { id: p.game.id, kickoff: parseKickoff(p.game.kickoff_time), teams: new Map(), optimal: 0 };
+          byId.set(p.game.id, g);
+        }
+        if (p.play_rating === 'optimal') g.optimal++;
+        if (p.team) g.teams.set(p.team.id, p.team);
+        if (p.opponent) g.teams.set(p.opponent.id, p.opponent);
+      }
+      // Props carry team + opponent but not which side is home, so the
+      // matchup reads "A vs B" in a stable alphabetical order.
+      for (const g of byId.values()) {
+        const t = [...g.teams.values()].sort((a, b) => a.abbreviation.localeCompare(b.abbreviation));
+        g.a = t[0] || null; g.b = t[1] || null;
+        g.label = (g.a ? g.a.abbreviation : '?') + ' vs ' + (g.b ? g.b.abbreviation : '?');
+      }
+      state.games = [...byId.values()].sort((x, y) =>
+        (x.kickoff ? x.kickoff.key : '~').localeCompare(y.kickoff ? y.kickoff.key : '~') || x.label.localeCompare(y.label));
+    }
+
+    const gameById = id => state.games.find(g => g.id === id);
+    const teamChip = t => !t ? '<span class="text-slate-500">TBD</span>' :
+      '<span class="inline-flex items-center gap-1.5">' +
+        (t.logo_url ? '<img src="' + esc(t.logo_url) + '" alt="" class="w-4 h-4 object-contain">' : '') +
+        '<span>' + esc(t.abbreviation) + '</span></span>';
+
+    // ---- schedule column --------------------------------------------------
+
+    function renderSchedule() {
+      const el = $('schedule');
+      if (!state.games.length) { el.innerHTML = '<div class="px-3 py-6 text-sm text-slate-500">No games this week.</div>'; return; }
+      $('schedule-meta').textContent = state.games.length + ' games';
+
+      let html = '', lastDay = null, lastSlot = null;
+      for (const g of state.games) {
+        const k = g.kickoff;
+        const day = k ? k.dayKey : 'tbd';
+        if (day !== lastDay) {
+          html += '<div class="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 bg-ink-900 sticky top-0">' + (k ? esc(fmtDay(k)) : 'Time TBD') + '</div>';
+          lastDay = day; lastSlot = null;
+        }
+        const slot = k ? k.key : 'tbd';
+        if (slot !== lastSlot) {
+          html += '<div class="px-3 pt-1.5 pb-0.5 text-xs text-slate-400 num">' + (k ? fmtTime(k) : '') + '</div>';
+          lastSlot = slot;
+        }
+        html += '<button class="game-btn w-full flex items-center justify-between gap-2 px-3 py-1.5 text-sm hover:bg-ink-850" data-game="' + g.id + '" aria-current="' + (state.game === g.id) + '">' +
+          '<span class="flex items-center gap-2 text-slate-200">' + teamChip(g.a) + '<span class="text-slate-600 text-xs">vs</span>' + teamChip(g.b) + '</span>' +
+          (g.optimal ? '<span class="text-xs text-emerald-400 num" title="Optimal plays in this game">' + g.optimal + '</span>' : '') +
+        '</button>';
+      }
+      el.innerHTML = html;
+    }
+
+    function selectGame(id) {
+      state.game = id === 'ALL' ? 'ALL' : Number(id);
+      document.querySelectorAll('.game-btn').forEach(b =>
+        b.setAttribute('aria-current', String(b.dataset.game === String(state.game))));
+      renderAll();
+    }
+
+    // ---- shared helpers ---------------------------------------------------
+
+    const inGame = p => state.game === 'ALL' || (p.game && p.game.id === state.game);
+    const kickoffKey = p => (p.game && p.game.kickoff_time) || '~';
+    const byScoreDesc = (a, b) => (b.play_score ?? 0) - (a.play_score ?? 0);
+
+    function pickLabel(p) {
+      if (p.prop_type === 'anytime_td') return 'Anytime TD';
+      return (p.play_side === 'under' ? 'Under ' : 'Over ') + fmtNum(p.market_line) + ' ' + (MARKETS[p.prop_type] || p.prop_type);
+    }
+    const pickOdds = p => p.play_side === 'under' ? p.under_odds : p.over_odds;
+    const pickProb = p => p.prop_type === 'anytime_td' ? p.projection : (p.play_side === 'under' ? p.under_probability : p.over_probability);
+    const headshot = (p, cls) => '<img src="' + esc((p.player && p.player.headshot_url) || FALLBACK_HEADSHOT) + '" alt="" loading="lazy" class="' + cls + ' rounded-full bg-ink-800 object-cover shrink-0" onerror="this.onerror=null;this.src=\'' + FALLBACK_HEADSHOT + '\'">';
+    const matchup = p => esc((p.player && p.player.position) || '') + ' · ' + esc(p.team ? p.team.abbreviation : '-') + ' vs ' + esc(p.opponent ? p.opponent.abbreviation : '-');
+
+    function factorList(p) {
+      const tone = { supports: 'text-emerald-400', against: 'text-amber-400', risk: 'text-red-400', info: 'text-slate-400' };
+      const sign = { supports: '+', against: '−', risk: '!', info: '·' };
+      const items = (p.play_factors || []).map(f =>
+        '<li class="flex gap-2"><span class="w-3 shrink-0 text-center ' + (tone[f.impact] || tone.info) + '">' + (sign[f.impact] || '·') + '</span>' +
+        '<span><span class="text-slate-200">' + esc(f.label) + '</span> <span class="text-slate-400">' + esc(f.detail) + '</span></span></li>').join('');
+      return items ? '<ul class="space-y-1">' + items + '</ul>' : '<p class="text-slate-500">No situational factors available.</p>';
+    }
+
+    function renderSummary() {
+      const props = state.props.filter(inGame);
+      const optimal = props.filter(p => p.play_rating === 'optimal').length;
+      $('optimal-count').textContent = state.props.filter(p => p.play_rating === 'optimal').length || '';
+      let scope = 'All games';
+      if (state.game !== 'ALL') {
+        const g = gameById(state.game);
+        scope = g ? g.label + (g.kickoff ? ' · ' + fmtDayShort(g.kickoff) + ', ' + fmtTime(g.kickoff) : '') : 'Game';
+      }
+      const updated = state.props[0] && state.props[0].last_updated
+        ? ' · Updated ' + new Date(state.props[0].last_updated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : '';
+      $('summary').innerHTML = '<span class="text-slate-200">' + esc(scope) + '</span> · ' + props.length.toLocaleString() + ' props · ' +
+        '<span class="text-emerald-400">' + optimal + ' optimal</span>' + esc(updated);
+    }
+
+    // ---- all props table --------------------------------------------------
+
+    function filteredProps() {
+      const q = $('search-input').value.trim().toLowerCase();
+      const type = $('prop-type-filter').value, pos = $('position-filter').value, rating = $('rating-filter').value;
+      return state.props.filter(p => {
+        if (!inGame(p)) return false;
+        if (type !== 'ALL' && p.prop_type !== type) return false;
+        if (pos !== 'ALL' && !(p.player && p.player.position === pos)) return false;
+        if (rating !== 'ALL' && p.play_rating !== rating) return false;
+        if (!q) return true;
+        const hay = [p.player && p.player.full_name, p.team && p.team.abbreviation, p.team && p.team.full_name,
+                     p.opponent && p.opponent.abbreviation, p.opponent && p.opponent.full_name].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function sortProps(list, mode) {
+      const byRating = (a, b) => (RATING_RANK[a.play_rating] ?? 3) - (RATING_RANK[b.play_rating] ?? 3) || byScoreDesc(a, b);
+      if (mode === 'score') return list.sort(byRating);
+      if (mode === 'edge') return list.sort((a, b) => Math.abs(b.line_difference ?? 0) - Math.abs(a.line_difference ?? 0));
+      return list.sort((a, b) => kickoffKey(a).localeCompare(kickoffKey(b)) || (a.game?.id ?? 0) - (b.game?.id ?? 0) || byRating(a, b));
+    }
+
+    function propRow(p) {
+      const isTd = p.prop_type === 'anytime_td';
+      const k = p.game ? parseKickoff(p.game.kickoff_time) : null;
+      const r = RATING[p.play_rating] || ['—', 'text-slate-500'];
+      const side = p.play_side ? (p.play_side === 'yes' ? 'Yes' : p.play_side[0].toUpperCase() + p.play_side.slice(1)) : '';
+      const diff = p.line_difference;
+      const diffCls = diff > 0 ? 'text-emerald-400' : diff < 0 ? 'text-red-400' : 'text-slate-500';
+      const safer = p.play_rating === 'not_optimal' && p.safer_pick && p.safer_pick !== 'Pass'
+        ? '<div class="mt-2 text-slate-300">Safer alternative: <span class="text-emerald-400">' + esc(p.safer_pick) + '</span>' +
+          (p.safer_pick_detail ? ' <span class="text-slate-500">(' + esc(p.safer_pick_detail) + ')</span>' : '') + '</div>'
+        : '';
+
+      return '<tr class="border-t border-ink-800 hover:bg-ink-850">' +
+        '<td class="py-2 px-3"><div class="flex items-center gap-2.5">' + headshot(p, 'w-8 h-8') +
+          '<div><div class="text-slate-100 font-medium">' + esc((p.player && p.player.full_name) || 'Unknown') + '</div>' +
+          '<div class="text-xs text-slate-500">' + matchup(p) + '</div></div></div></td>' +
+        '<td class="py-2 px-3 text-slate-400 text-xs leading-5">' + (k ? esc(fmtDayShort(k)) + '<br>' + fmtTime(k) : '—') + '</td>' +
+        '<td class="py-2 px-3 text-slate-300">' + esc(MARKETS[p.prop_type] || p.prop_type) + '</td>' +
+        '<td class="py-2 px-3 text-right text-white font-medium">' + (isTd ? Math.round((p.projection || 0) * 100) + '%' : fmtNum(p.projection)) + '</td>' +
+        '<td class="py-2 px-3 text-right text-slate-300">' + (isTd ? '—' : fmtNum(p.market_line)) + '</td>' +
+        '<td class="py-2 px-3 text-right ' + diffCls + '">' + (diff == null ? '—' : (diff > 0 ? '+' : '') + diff.toFixed(1)) + '</td>' +
+        '<td class="py-2 px-3 text-right text-slate-300">' + (isTd || p.over_probability == null ? '—' : Math.round(p.over_probability * 100) + '%') + '</td>' +
+        '<td class="py-2 px-3"><div class="' + r[1] + ' font-medium">' + r[0] + '</div>' +
+          (side ? '<div class="text-xs text-slate-500">' + side + (p.play_score != null ? ' · ' + Math.round(p.play_score) : '') + '</div>' : '') + '</td>' +
+        '<td class="py-2 px-3 text-right"><button class="why-btn text-xs text-slate-400 hover:text-white" aria-expanded="false">Why</button></td>' +
+      '</tr>' +
+      // Explanation row, revealed in place by the "Why" button.
+      '<tr class="detail-row" hidden><td colspan="9" class="px-3 pb-3 pt-0">' +
+        '<div class="ml-11 max-w-2xl whitespace-normal text-xs bg-ink-850 border border-ink-800 rounded-md p-3">' +
+          '<div class="text-slate-100 font-medium mb-2">' + esc(p.play_summary || 'Play factors') + '</div>' +
+          factorList(p) + safer +
+          '<div class="mt-2 text-slate-500">Sample: ' + (p.sample_size || '—') + ' games' + (p.model_confidence ? ' · Confidence ' + p.model_confidence + '%' : '') + '</div>' +
+        '</div></td></tr>';
+    }
+
+    function renderTable() {
+      const mode = $('sort-select').value;
+      const list = sortProps(filteredProps(), mode);
+      const tbody = $('props-table-body');
+      const LIMIT = 400;
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-slate-500">No props match these filters.</td></tr>';
+        $('table-footnote').textContent = '';
         return;
       }
+      let html = '', lastGame = null;
+      for (const p of list.slice(0, LIMIT)) {
+        // When sorted by kickoff, each game gets its own header row.
+        if (mode === 'kickoff' && p.game && p.game.id !== lastGame) {
+          lastGame = p.game.id;
+          const g = gameById(p.game.id);
+          const k = g && g.kickoff;
+          html += '<tr class="bg-ink-950"><td colspan="9" class="px-3 py-2 text-xs border-t border-ink-800">' +
+            '<span class="text-slate-200 font-medium">' + esc(g ? g.label : '') + '</span>' +
+            '<span class="text-slate-500"> · ' + (k ? esc(fmtDay(k)) + ', ' + fmtTime(k) : 'Kickoff TBD') + '</span></td></tr>';
+        }
+        html += propRow(p);
+      }
+      tbody.innerHTML = html;
+      $('table-footnote').textContent = list.length > LIMIT
+        ? 'Showing ' + LIMIT + ' of ' + list.length.toLocaleString() + ' props. Narrow the filters or pick a game to see the rest.'
+        : list.length.toLocaleString() + ' props';
+    }
 
-      tbody.innerHTML = props.map(p => {
-        const playerName = (p.player && p.player.full_name) ? p.player.full_name : 'Unknown';
-        const playerPos = (p.player && p.player.position) ? p.player.position : '';
-        const teamAbbr = (p.team && p.team.abbreviation) ? p.team.abbreviation : '-';
-        const oppAbbr = (p.opponent && p.opponent.abbreviation) ? p.opponent.abbreviation : '-';
-        const teamLogo = (p.team && p.team.logo_url) ? p.team.logo_url : '';
-        const oppLogo = (p.opponent && p.opponent.logo_url) ? p.opponent.logo_url : '';
-        const headshot = (p.player && p.player.headshot_url) ? p.player.headshot_url : 'https://a.espncdn.com/i/headshots/nfl/players/full/0.png';
+    // ---- optimal plays ----------------------------------------------------
 
-        const isTd = p.prop_type === 'anytime_td';
-        const proj = p.projection || 0;
-        const projDisplay = isTd ? (proj * 100).toFixed(1) + '%' : proj.toFixed(1);
-        const lineDisplay = isTd ? '—' : (p.market_line ? p.market_line.toFixed(1) : '—');
+    function optimalCard(p) {
+      const odds = pickOdds(p), prob = pickProb(p);
+      const isTd = p.prop_type === 'anytime_td';
+      return '<div class="border border-ink-800 rounded-lg bg-ink-900 p-3.5 flex flex-col gap-3">' +
+        '<div class="flex items-start justify-between gap-3">' +
+          '<div class="flex items-center gap-2.5 min-w-0">' + headshot(p, 'w-9 h-9') +
+            '<div class="min-w-0"><div class="text-slate-100 font-medium truncate">' + esc((p.player && p.player.full_name) || 'Unknown') + '</div>' +
+            '<div class="text-xs text-slate-500">' + matchup(p) + '</div></div>' +
+          '</div>' +
+          (p.play_score != null ? '<div class="text-right shrink-0"><div class="text-emerald-400 font-semibold num">' + Math.round(p.play_score) + '</div><div class="text-[11px] text-slate-500">score</div></div>' : '') +
+        '</div>' +
+        '<div class="flex items-baseline justify-between gap-2">' +
+          '<div class="text-white font-medium">' + esc(pickLabel(p)) + '</div>' +
+          '<div class="text-xs text-slate-400 num text-right">' + (odds != null ? fmtOdds(odds) + (p.book ? ' · ' + esc(p.book) : '') : '') + '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-3 gap-2 text-xs num">' +
+          '<div><div class="text-slate-500">Projection</div><div class="text-slate-200">' + (isTd ? Math.round((p.projection || 0) * 100) + '%' : fmtNum(p.projection)) + '</div></div>' +
+          '<div><div class="text-slate-500">Line</div><div class="text-slate-200">' + (isTd ? '—' : fmtNum(p.market_line)) + '</div></div>' +
+          '<div><div class="text-slate-500">Model hit %</div><div class="text-slate-200">' + (prob != null ? Math.round(prob * 100) + '%' : '—') + '</div></div>' +
+        '</div>' +
+        (p.play_summary ? '<p class="text-xs text-slate-400 leading-relaxed">' + esc(p.play_summary) + '</p>' : '') +
+        '<details class="text-xs"><summary class="cursor-pointer text-slate-500 hover:text-slate-300 select-none">Factors</summary><div class="mt-2">' + factorList(p) + '</div></details>' +
+      '</div>';
+    }
 
-        const diffVal = (p.line_difference !== null && p.line_difference !== undefined)
-          ? (p.line_difference > 0 ? '+' + p.line_difference.toFixed(1) : p.line_difference.toFixed(1))
-          : '—';
-        const diffClass = p.line_difference > 0 ? 'text-emerald-400 font-bold' : (p.line_difference < 0 ? 'text-red-400 font-bold' : 'text-slate-400');
+    function renderOptimal() {
+      const list = state.props.filter(p => p.play_rating === 'optimal' && inGame(p));
+      const el = $('optimal-list');
+      if (!list.length) {
+        el.innerHTML = '<div class="border border-ink-800 rounded-lg bg-ink-900 px-4 py-10 text-center text-slate-500">No plays are rated Optimal ' + (state.game === 'ALL' ? 'this week' : 'for this game') + ' yet.</div>';
+        return;
+      }
+      const grid = cards => '<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">' + cards + '</div>';
 
-        const overPct = Math.round((p.over_probability || 0.5) * 100);
-        const underPct = 100 - overPct;
-
-        let pLabel = p.prop_type.replace(/_/g, ' ').toUpperCase();
-        let badgeColor = 'bg-slate-800 text-slate-300';
-        if (p.prop_type === 'passing_yards') badgeColor = 'bg-blue-950/80 text-blue-400 border border-blue-800/50';
-        if (p.prop_type === 'passing_tds') badgeColor = 'bg-indigo-950/80 text-indigo-400 border border-indigo-800/50';
-        if (p.prop_type === 'rushing_yards') badgeColor = 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/50';
-        if (p.prop_type === 'rushing_attempts') badgeColor = 'bg-lime-950/80 text-lime-400 border border-lime-800/50';
-        if (p.prop_type === 'receiving_yards') badgeColor = 'bg-purple-950/80 text-purple-400 border border-purple-800/50';
-        if (p.prop_type === 'receptions') badgeColor = 'bg-cyan-950/80 text-cyan-400 border border-cyan-800/50';
-        if (p.prop_type === 'anytime_td') badgeColor = 'bg-amber-950/80 text-amber-400 border border-amber-800/50';
-
-        const gameStr = p.game ? 'Wk ' + p.game.week : '';
-        const confVal = p.model_confidence ? p.model_confidence + '%' : '—';
-        const sampleSz = p.sample_size || 14;
-
-        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const ratingStyles = {
-          optimal: ['Optimal', 'bg-emerald-950/80 text-emerald-400 border-emerald-700/60'],
-          lean: ['Lean', 'bg-amber-950/80 text-amber-400 border-amber-700/60'],
-          not_optimal: ['Not Optimal', 'bg-red-950/80 text-red-400 border-red-800/60'],
-        };
-        const rs = ratingStyles[p.play_rating] || ['—', 'bg-slate-800 text-slate-400 border-slate-700'];
-        const sideTxt = p.play_side ? (p.play_side === 'yes' ? 'YES' : p.play_side.toUpperCase()) : '';
-        const ratingCell = '<div class="flex flex-col items-center" title="' + esc(p.play_summary) + '">' +
-          '<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ' + rs[1] + '">' + rs[0] + '</span>' +
-          (p.play_rating === 'not_optimal'
-            ? '<span class="text-[10px] text-slate-500 font-mono mt-0.5">leans ' + sideTxt + ' · skip</span>' +
-              '<span class="text-[10px] font-bold mt-0.5 ' + (p.safer_pick === 'Pass' ? 'text-slate-300' : 'text-emerald-400') + '" title="' + esc(p.safer_pick_detail) + '">' +
-                (p.safer_pick === 'Pass' ? 'Safer: Pass' : 'Safer: ' + esc(p.safer_pick || 'Pass')) + '</span>'
-            : (sideTxt ? '<span class="text-[10px] text-slate-400 font-mono mt-0.5">' + (p.play_rating === 'lean' ? 'leans ' : '') + sideTxt + (p.play_score != null ? ' · ' + Math.round(p.play_score) : '') + '</span>' : '')) +
-          '</div>';
-        const impactStyle = {supports: ['✅', 'text-emerald-300'], against: ['⚠️', 'text-amber-300'], risk: ['⛔', 'text-red-300'], info: ['ℹ️', 'text-slate-300']};
-        const factorsList = (p.play_factors || []).map(f => {
-          const st = impactStyle[f.impact] || impactStyle.info;
-          return '<li class="' + st[1] + '">' + st[0] + ' <b>' + esc(f.label) + ':</b> ' + esc(f.detail) + '</li>';
-        }).join('');
-
-        return '<tr class="table-row-hover transition-colors">' +
-          '<td class="py-3 px-4 font-sans font-medium text-white flex items-center space-x-3">' +
-            '<img src="' + headshot + '" alt="' + playerName + '" class="w-9 h-9 rounded-full bg-slate-800 object-cover border border-slate-700/60" onerror="this.onerror=null;this.src=\'https://a.espncdn.com/i/headshots/nfl/players/full/0.png\';">' +
-            '<div>' +
-              '<div class="font-bold text-slate-100">' + playerName + '</div>' +
-              '<div class="text-[10px] text-slate-400 font-mono">' + playerPos + ' #' + ((p.player && p.player.jersey_number) || '') + ' • ' + gameStr + '</div>' +
-            '</div>' +
-          '</td>' +
-          '<td class="py-3 px-3 text-center font-mono">' +
-            '<div class="flex items-center justify-center space-x-1.5">' +
-              (teamLogo ? '<img src="' + teamLogo + '" class="w-5 h-5 object-contain">' : '') +
-              '<span class="text-slate-200 font-bold">' + teamAbbr + '</span>' +
-            '</div>' +
-          '</td>' +
-          '<td class="py-3 px-3 text-center font-mono">' +
-            '<div class="flex items-center justify-center space-x-1.5">' +
-              '<span class="text-slate-500 text-[10px]">vs</span>' +
-              (oppLogo ? '<img src="' + oppLogo + '" class="w-5 h-5 object-contain">' : '') +
-              '<span class="text-slate-300">' + oppAbbr + '</span>' +
-            '</div>' +
-          '</td>' +
-          '<td class="py-3 px-3 text-center font-sans"><span class="text-[10px] font-semibold px-2 py-0.5 rounded ' + badgeColor + '">' + pLabel + '</span></td>' +
-          '<td class="py-3 px-4 text-right font-bold text-white text-sm">' + projDisplay + '</td>' +
-          '<td class="py-3 px-4 text-right font-bold text-slate-300 text-xs">' + lineDisplay + '</td>' +
-          '<td class="py-3 px-4 text-right font-mono ' + diffClass + '">' + diffVal + '</td>' +
-          '<td class="py-3 px-4">' +
-            '<div class="flex items-center space-x-2 w-32 mx-auto">' +
-              '<span class="text-[10px] text-emerald-400 font-bold">' + overPct + '%</span>' +
-              '<div class="flex-1 h-2 rounded-full overflow-hidden bg-slate-800 flex">' +
-                '<div class="bg-emerald-500 h-full" style="width:' + overPct + '%"></div>' +
-                '<div class="bg-red-500 h-full" style="width:' + underPct + '%"></div>' +
-              '</div>' +
-              '<span class="text-[10px] text-red-400 font-bold">' + underPct + '%</span>' +
-            '</div>' +
-          '</td>' +
-          '<td class="py-3 px-3 text-center">' + ratingCell + '</td>' +
-          '<td class="py-3 px-3 text-center"><span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] bg-emerald-950/80 text-emerald-400 font-mono border border-emerald-800/50">' + confVal + '</span></td>' +
-          '<td class="py-3 px-3 text-center font-mono text-[10px]">' +
-            '<details class="cursor-pointer"><summary class="text-cyan-400 hover:underline select-none">N=' + sampleSz + ' ℹ️</summary>' +
-            '<div class="mt-1 text-left bg-slate-950 p-2.5 rounded-md border border-slate-800 space-y-1 font-sans text-[11px] whitespace-normal">' +
-              '<div class="text-slate-100 font-bold">' + esc(p.play_summary || 'Play factors') + '</div>' +
-              (p.play_rating === 'not_optimal' ? '<div class="text-emerald-400 mt-1">Safer pick: <b>' + esc(p.safer_pick || 'Pass') + '</b>' + (p.safer_pick_detail ? ' <span class="text-slate-400">(' + esc(p.safer_pick_detail) + ')</span>' : '') + '<div class="text-slate-500 text-[10px]">No bet is guaranteed; this is the best-rated alternative the model sees.</div></div>' : '') +
-              '<ul class="space-y-0.5 mt-1">' + (factorsList || '<li class="text-slate-400">No situational factors available.</li>') + '</ul>' +
-            '</div></details>' +
-          '</td>' +
-        '</tr>';
+      if ($('optimal-sort').value === 'score') {
+        el.innerHTML = grid(list.sort(byScoreDesc).map(optimalCard).join(''));
+        return;
+      }
+      // Group by kickoff slot (date + time), highest play score first inside each.
+      const slots = new Map();
+      for (const p of list) {
+        const key = kickoffKey(p);
+        if (!slots.has(key)) slots.set(key, []);
+        slots.get(key).push(p);
+      }
+      el.innerHTML = [...slots.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, items]) => {
+        const k = parseKickoff(key);
+        return '<div><h3 class="text-sm font-medium text-slate-200 mb-2">' +
+          (k ? esc(fmtDay(k)) + ' <span class="text-slate-500 font-normal">· ' + fmtTime(k) + '</span>' : 'Kickoff TBD') +
+          ' <span class="text-slate-500 font-normal">· ' + items.length + ' plays</span></h3>' +
+          grid(items.sort(byScoreDesc).map(optimalCard).join('')) + '</div>';
       }).join('');
     }
 
-    function filterTable() {
-      const q = document.getElementById('search-input').value.toLowerCase();
-      const pType = document.getElementById('prop-type-filter').value;
-      const pos = document.getElementById('position-filter').value;
-      const ratingSel = document.getElementById('rating-filter').value;
-
-      let filtered = allProps.filter(p => {
-        const name = (p.player && p.player.full_name) ? p.player.full_name.toLowerCase() : '';
-        const team = (p.team && p.team.abbreviation) ? p.team.abbreviation.toLowerCase() : '';
-        const teamFull = (p.team && p.team.full_name) ? p.team.full_name.toLowerCase() : '';
-        const opp = (p.opponent && p.opponent.abbreviation) ? p.opponent.abbreviation.toLowerCase() : '';
-        const oppFull = (p.opponent && p.opponent.full_name) ? p.opponent.full_name.toLowerCase() : '';
-        const matchesQuery = !q || name.includes(q) || team.includes(q) || teamFull.includes(q) || opp.includes(q) || oppFull.includes(q);
-        const matchesProp = (pType === 'ALL' || p.prop_type === pType);
-        const matchesPos = (pos === 'ALL' || (p.player && p.player.position === pos));
-        const matchesRating = (ratingSel === 'ALL' || p.play_rating === ratingSel);
-        return matchesQuery && matchesProp && matchesPos && matchesRating;
-      });
-
-      renderTable(filtered);
+    async function loadPlayOfWeek() {
+      const container = $('potw-container');
+      try {
+        const res = await fetch('/api/props/play-of-the-week');
+        if (!res.ok) { container.innerHTML = ''; return; }
+        const potw = await res.json();
+        if (!potw.legs || !potw.legs.length) { container.innerHTML = ''; return; }
+        const legs = potw.legs.map(leg => {
+          const label = leg.prop_type === 'anytime_td' ? 'Anytime TD'
+            : (leg.pick === 'under' ? 'Under ' : 'Over ') + (leg.line ?? '') + ' ' + (MARKETS[leg.prop_type] || leg.prop_type);
+          return '<li class="flex items-center justify-between gap-3 py-2 border-t border-ink-800 first:border-t-0">' +
+            '<div class="min-w-0"><span class="text-slate-100">' + esc((leg.player && leg.player.full_name) || 'Unknown') + '</span> <span class="text-slate-400">' + esc(label) + '</span>' +
+            '<div class="text-xs text-slate-500">' + esc(leg.team ? leg.team.abbreviation : '-') + ' vs ' + esc(leg.opponent ? leg.opponent.abbreviation : '-') + '</div></div>' +
+            '<div class="text-right text-xs num shrink-0"><div class="text-slate-200">' + fmtOdds(leg.american_odds) + '</div><div class="text-slate-500">' + Math.round(leg.model_probability * 100) + '%</div></div>' +
+          '</li>';
+        }).join('');
+        container.innerHTML =
+          '<div class="border border-ink-800 rounded-lg bg-ink-900 p-4">' +
+            '<div class="flex items-baseline justify-between gap-3 mb-1">' +
+              '<h2 class="text-sm font-semibold text-white">Play of the week</h2>' +
+              '<div class="text-sm num"><span class="text-white font-semibold">' + fmtOdds(potw.combined_american_odds) + '</span> <span class="text-slate-500">· ' + potw.leg_count + ' legs · ' + (Math.round(potw.combined_probability * 1000) / 10) + '% model</span></div>' +
+            '</div>' +
+            '<p class="text-xs text-slate-500 mb-2">Optimal-rated plays combined to land near +300 to +500.</p>' +
+            '<ul>' + legs + '</ul>' +
+            '<p class="text-xs text-slate-500 mt-2">' + esc(potw.disclaimer || '') + '</p>' +
+          '</div>';
+      } catch (err) { console.error('potw', err); container.innerHTML = ''; }
     }
 
-    function switchTab(tab) {
-      document.querySelectorAll('nav button').forEach(b => {
-        b.classList.remove('text-white', 'bg-slate-800/80');
-        b.classList.add('text-slate-400');
-      });
-      const activeBtn = document.getElementById('tab-' + tab);
-      if (activeBtn) {
-        activeBtn.classList.remove('text-slate-400');
-        activeBtn.classList.add('text-white', 'bg-slate-800/80');
-      }
+    // ---- view switching ---------------------------------------------------
 
-      const pFilter = document.getElementById('prop-type-filter');
-      if (tab === 'props' || tab === 'matchups') pFilter.value = 'ALL';
-      else if (tab === 'passing') pFilter.value = 'passing_yards';
-      else if (tab === 'rushing') pFilter.value = 'rushing_yards';
-      else if (tab === 'receiving') pFilter.value = 'receiving_yards';
-
-      // Some tabs group together a "yards" prop with its companion volume/TD prop
-      if (tab === 'receiving') {
-        let filtered = allProps.filter(p => {
-          return p.prop_type === 'receiving_yards' || p.prop_type === 'receptions';
-        });
-        renderTable(filtered);
-        return;
-      }
-      if (tab === 'passing') {
-        let filtered = allProps.filter(p => {
-          return p.prop_type === 'passing_yards' || p.prop_type === 'passing_tds';
-        });
-        renderTable(filtered);
-        return;
-      }
-      if (tab === 'rushing') {
-        let filtered = allProps.filter(p => {
-          return p.prop_type === 'rushing_yards' || p.prop_type === 'rushing_attempts';
-        });
-        renderTable(filtered);
-        return;
-      }
-
-      filterTable();
+    function setView(view) {
+      state.view = view;
+      document.querySelectorAll('.view-btn').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === view)));
+      for (const v of ['props', 'optimal', 'model']) $('view-' + v).hidden = v !== view;
+      renderAll();
     }
+
+    function renderAll() {
+      renderSummary();
+      if (state.view === 'props') renderTable();
+      else if (state.view === 'optimal') renderOptimal();
+    }
+
+    document.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+    document.querySelector('aside').addEventListener('click', e => {
+      const b = e.target.closest('.game-btn');
+      if (b) selectGame(b.dataset.game);
+    });
+    $('search-input').addEventListener('input', renderTable);
+    ['position-filter', 'prop-type-filter', 'rating-filter', 'sort-select'].forEach(id => $(id).addEventListener('change', renderTable));
+    $('optimal-sort').addEventListener('change', renderOptimal);
+    $('props-table-body').addEventListener('click', e => {
+      const btn = e.target.closest('.why-btn');
+      if (!btn) return;
+      const detail = btn.closest('tr').nextElementSibling;
+      detail.hidden = !detail.hidden;
+      btn.setAttribute('aria-expanded', String(!detail.hidden));
+      btn.textContent = detail.hidden ? 'Why' : 'Hide';
+    });
 
     loadWeekBadge();
     loadData();
