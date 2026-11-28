@@ -34,3 +34,36 @@ def test_cards_for_a_week_with_predictions(db):
     assert cards, f"no prop cards built for {season} week {week}"
     assert all(c.prop_type != "anytime_td" for c in cards)
     assert {c.play_rating for c in cards} <= {"optimal", "lean", "not_optimal"}
+
+
+def test_props_filters_and_paging(client):
+    full = client.get("/api/props/today", params={"sort_by": "kickoff"}).json()
+    if not full["props"]:
+        pytest.skip("no current-week props in the bundled database")
+    page = client.get("/api/props/today", params={"sort_by": "kickoff", "limit": 5, "offset": 5}).json()
+    assert page["count"] == full["count"] and page["offset"] == 5
+    assert [p["player"]["id"] for p in page["props"]] == [p["player"]["id"] for p in full["props"][5:10]]
+
+    gid = full["props"][0]["game"]["id"]
+    one_game = client.get("/api/props/today", params={"game_id": gid}).json()
+    assert one_game["props"] and all(p["game"]["id"] == gid for p in one_game["props"])
+
+    opt = client.get("/api/props/today", params={"rating": "optimal"}).json()
+    assert all(p["play_rating"] == "optimal" for p in opt["props"])
+
+    name = full["props"][0]["player"]["full_name"]
+    found = client.get("/api/props/today", params={"q": name.lower()}).json()
+    assert any(p["player"]["full_name"] == name for p in found["props"])
+
+    g = full["props"][0]["game"]
+    assert "home_team_id" in g and "away_team_id" in g
+
+
+def test_schedule_matches_props(client):
+    sched = client.get("/api/props/schedule").json()
+    props = client.get("/api/props/today").json()
+    assert sched["prop_count"] == props["count"]
+    assert sched["optimal_count"] == sum(1 for p in props["props"] if p["play_rating"] == "optimal")
+    for g in sched["games"]:
+        assert isinstance(g["started"], bool)
+        assert g["prop_count"] > 0
