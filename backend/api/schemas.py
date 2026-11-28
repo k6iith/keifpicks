@@ -102,6 +102,8 @@ class GameBase(BaseModel):
     home_spread: Optional[float] = None
     game_total: Optional[float] = None
     status: Optional[str] = None
+    home_team_id: Optional[int] = None
+    away_team_id: Optional[int] = None
 
 
 class GameWithTeams(GameBase):
@@ -256,8 +258,30 @@ class PropCard(BaseModel):
 
 class PropList(BaseModel):
     props: List[PropCard]
-    count: int
+    count: int = Field(..., description="Props matching the filters, before offset/limit")
+    offset: int = 0
     disclaimer: str = DISCLAIMER
+
+
+class ScheduleGame(BaseModel):
+    """One game of the week, as listed in the dashboard's schedule column."""
+    id: int
+    kickoff_time: Optional[datetime] = None
+    status: Optional[str] = None
+    started: bool = False
+    home_team: Optional[TeamBase] = None
+    away_team: Optional[TeamBase] = None
+    prop_count: int = 0
+    optimal_count: int = 0
+
+
+class Schedule(BaseModel):
+    season: Optional[int] = None
+    week: Optional[int] = None
+    games: List[ScheduleGame]
+    prop_count: int = 0
+    optimal_count: int = 0
+    last_updated: Optional[datetime] = None
 
 
 # ---------------------------------------------------------------------------

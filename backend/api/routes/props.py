@@ -8,14 +8,19 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
+import time
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from backend.api.schemas import DataUnavailable, ParlayLeg, PlayOfTheWeek, PropCard, PropList
+from backend.api.schemas import (
+    DataUnavailable, ParlayLeg, PlayOfTheWeek, PropCard, PropList, Schedule, ScheduleGame, TeamBase,
+)
 from backend.db.database import get_db
 from backend.db.models import Game, MarketLine, Player, Prediction, Team
 from backend.models.play_rating import PlayContext, rate_play
@@ -261,6 +266,89 @@ def _build_prop_cards(
     return cards
 
 
+# ---------------------------------------------------------------------------
+# Card cache
+# ---------------------------------------------------------------------------
+# Building cards runs the play-rating model for every prediction, which is the
+# heaviest thing a page view does. The dashboard used to rebuild all of them
+# (and download ~2,000 at once) on every load, so the cards for the current
+# week are now built once and reused until the predictions or lines change,
+# or for at most CARD_CACHE_SECONDS (injury scratches are applied on rebuild).
+CARD_CACHE_SECONDS = 300
+_card_cache: Dict[str, object] = {"key": None, "at": 0.0, "cards": []}
+_card_cache_lock = threading.Lock()
+
+
+def _cards_version(db: Session, game_ids: List[int]) -> tuple:
+    pred_at = db.execute(
+        select(func.max(Prediction.prediction_created_at)).where(
+            Prediction.game_id.in_(game_ids), Prediction.is_current.is_(True)
+        )
+    ).scalar()
+    line_at = db.execute(
+        select(func.max(MarketLine.fetched_at)).where(MarketLine.game_id.in_(game_ids))
+    ).scalar()
+    return (tuple(sorted(game_ids)), pred_at, line_at)
+
+
+def _cached_cards(db: Session, game_ids: List[int]) -> List[PropCard]:
+    """All cards for these games, built at most once per version / TTL."""
+    if not game_ids:
+        return []
+    key = _cards_version(db, game_ids)
+    with _card_cache_lock:
+        fresh = time.monotonic() - float(_card_cache["at"]) < CARD_CACHE_SECONDS
+        if _card_cache["key"] == key and fresh:
+            return _card_cache["cards"]  # type: ignore[return-value]
+        cards = _build_prop_cards(db, game_ids)
+        _card_cache.update(key=key, at=time.monotonic(), cards=cards)
+        return cards
+
+
+def clear_card_cache() -> None:
+    with _card_cache_lock:
+        _card_cache.update(key=None, at=0.0, cards=[])
+
+
+_EASTERN = ZoneInfo("America/New_York")
+_STARTED_STATUSES = {"live", "in_progress", "final", "closed", "complete", "completed"}
+
+
+def _game_started(game) -> bool:
+    """Kickoff times are stored as naive US-Eastern timestamps."""
+    if game is None:
+        return False
+    if (game.status or "").lower() in _STARTED_STATUSES:
+        return True
+    if game.kickoff_time is None:
+        return False
+    now_et = datetime.now(_EASTERN).replace(tzinfo=None)
+    return game.kickoff_time <= now_et
+
+
+_RATING_RANK = {"optimal": 0, "lean": 1, "not_optimal": 2}
+
+
+def _sort_cards(cards: List[PropCard], sort_by: str) -> List[PropCard]:
+    def by_rating(c):
+        return (_RATING_RANK.get(c.play_rating or "", 3), -(c.play_score or 0.0))
+
+    if sort_by == "projection":
+        return sorted(cards, key=lambda c: (c.projection or 0.0), reverse=True)
+    if sort_by == "diff":
+        return sorted(cards, key=lambda c: abs(c.line_difference or 0.0), reverse=True)
+    if sort_by == "score":
+        return sorted(cards, key=by_rating)
+    if sort_by == "kickoff":
+        far = datetime.max
+        return sorted(cards, key=lambda c: (
+            (c.game.kickoff_time or far) if c.game else far,
+            c.game.id if c.game else 0,
+            *by_rating(c),
+        ))
+    return sorted(cards, key=lambda c: abs(c.model_edge or 0.0), reverse=True)
+
+
 _PROP_LABELS = {
     "passing_yards": "Passing Yds",
     "passing_tds": "Passing TDs",
@@ -364,7 +452,7 @@ def _build_play_of_week(
     """
     import itertools
 
-    cards = _build_prop_cards(db, game_ids)
+    cards = _cached_cards(db, game_ids)
     if not cards:
         return None
 
@@ -476,25 +564,97 @@ def _build_play_of_week(
 @router.get("/props/today", response_model=PropList)
 def get_props_today(
     prop_type: Optional[str] = Query(None),
-    sort_by: str = Query("edge", description="Sort field: projection, edge, diff"),
-    limit: int = Query(2000, le=5000),
+    game_id: Optional[int] = Query(None, description="Only this game"),
+    position: Optional[str] = Query(None, description="QB / RB / WR / TE"),
+    rating: Optional[str] = Query(None, description="optimal / lean / not_optimal"),
+    q: Optional[str] = Query(None, description="Player or team search"),
+    hide_started: bool = Query(False, description="Leave out games that have kicked off"),
+    sort_by: str = Query("edge", description="Sort field: edge, diff, projection, score, kickoff"),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(2000, ge=1, le=5000),
     db: Session = Depends(get_db),
 ):
+    """
+    This week's props, filtered and paged on the server so the dashboard only
+    downloads the rows it shows. `count` is the number of matches before paging.
+    """
     gids = _get_today_game_ids(db)
     if not gids:
-        return PropList(props=[], count=0, disclaimer=DISCLAIMER)
+        return PropList(props=[], count=0, offset=offset, disclaimer=DISCLAIMER)
 
-    p_filter = [prop_type] if prop_type else None
-    cards = _build_prop_cards(db, gids, p_filter)
+    cards = _cached_cards(db, gids)
+    needle = (q or "").strip().lower()
 
-    if sort_by == "projection":
-        cards.sort(key=lambda c: (c.projection or 0.0), reverse=True)
-    elif sort_by == "diff":
-        cards.sort(key=lambda c: abs(c.line_difference or 0.0), reverse=True)
-    else:
-        cards.sort(key=lambda c: abs(c.model_edge or 0.0), reverse=True)
+    def keep(c: PropCard) -> bool:
+        if prop_type and c.prop_type != prop_type:
+            return False
+        if game_id is not None and (c.game is None or c.game.id != game_id):
+            return False
+        if position and (c.player.position or "") != position:
+            return False
+        if rating and c.play_rating != rating:
+            return False
+        if hide_started and _game_started(c.game):
+            return False
+        if needle:
+            hay = " ".join(filter(None, [
+                c.player.full_name,
+                c.team.abbreviation if c.team else None, c.team.full_name if c.team else None,
+                c.opponent.abbreviation if c.opponent else None, c.opponent.full_name if c.opponent else None,
+            ])).lower()
+            if needle not in hay:
+                return False
+        return True
 
-    return PropList(props=cards[:limit], count=len(cards), disclaimer=DISCLAIMER)
+    matched = _sort_cards([c for c in cards if keep(c)], sort_by)
+    return PropList(props=matched[offset:offset + limit], count=len(matched), offset=offset, disclaimer=DISCLAIMER)
+
+
+@router.get("/props/schedule", response_model=Schedule)
+def get_props_schedule(db: Session = Depends(get_db)):
+    """This week's games with home/away teams, whether they've started, and prop / optimal counts."""
+    season, week = current_site_week(db)
+    games = (
+        db.query(Game)
+        .filter(Game.season == season, Game.week == week)
+        .all()
+    )
+    if not games:
+        return Schedule(season=season, week=week, games=[])
+
+    cards = _cached_cards(db, [g.id for g in games])
+    counts: Dict[int, List[int]] = {}
+    for c in cards:
+        if c.game is None:
+            continue
+        n = counts.setdefault(c.game.id, [0, 0])
+        n[0] += 1
+        if c.play_rating == "optimal":
+            n[1] += 1
+
+    teams = {t.id: t for t in db.query(Team).filter(
+        Team.id.in_({tid for g in games for tid in (g.home_team_id, g.away_team_id) if tid})
+    )}
+    out = []
+    for g in games:
+        props_n, optimal_n = counts.get(g.id, [0, 0])
+        if not props_n:
+            continue  # nothing to show for it (e.g. every player ruled out)
+        home, away = teams.get(g.home_team_id), teams.get(g.away_team_id)
+        out.append(ScheduleGame(
+            id=g.id, kickoff_time=g.kickoff_time, status=g.status, started=_game_started(g),
+            home_team=TeamBase.model_validate(home) if home else None,
+            away_team=TeamBase.model_validate(away) if away else None,
+            prop_count=props_n, optimal_count=optimal_n,
+        ))
+    far = datetime.max
+    out.sort(key=lambda x: (x.kickoff_time or far, x.away_team.abbreviation if x.away_team else ""))
+    updated = max((c.last_updated for c in cards if c.last_updated), default=None)
+    return Schedule(
+        season=season, week=week, games=out,
+        prop_count=sum(x.prop_count for x in out), optimal_count=sum(x.optimal_count for x in out),
+        last_updated=updated,
+    )
 
 
 @router.get("/props/play-of-the-week", response_model=PlayOfTheWeek)
@@ -516,7 +676,7 @@ def get_play_of_the_week(db: Session = Depends(get_db)):
 @router.get("/props/passing", response_model=PropList)
 def get_passing_props(limit: int = Query(100), db: Session = Depends(get_db)):
     gids = _get_today_game_ids(db)
-    cards = _build_prop_cards(db, gids, ["passing_yards", "passing_tds"])
+    cards = [c for c in _cached_cards(db, gids) if c.prop_type in ["passing_yards", "passing_tds"]]
     cards.sort(key=lambda c: (c.projection or 0.0), reverse=True)
     return PropList(props=cards[:limit], count=len(cards), disclaimer=DISCLAIMER)
 
@@ -524,7 +684,7 @@ def get_passing_props(limit: int = Query(100), db: Session = Depends(get_db)):
 @router.get("/props/rushing", response_model=PropList)
 def get_rushing_props(limit: int = Query(100), db: Session = Depends(get_db)):
     gids = _get_today_game_ids(db)
-    cards = _build_prop_cards(db, gids, ["rushing_yards", "rushing_attempts"])
+    cards = [c for c in _cached_cards(db, gids) if c.prop_type in ["rushing_yards", "rushing_attempts"]]
     cards.sort(key=lambda c: (c.projection or 0.0), reverse=True)
     return PropList(props=cards[:limit], count=len(cards), disclaimer=DISCLAIMER)
 
@@ -532,7 +692,7 @@ def get_rushing_props(limit: int = Query(100), db: Session = Depends(get_db)):
 @router.get("/props/receiving", response_model=PropList)
 def get_receiving_props(limit: int = Query(100), db: Session = Depends(get_db)):
     gids = _get_today_game_ids(db)
-    cards = _build_prop_cards(db, gids, ["receiving_yards", "receptions"])
+    cards = [c for c in _cached_cards(db, gids) if c.prop_type in ["receiving_yards", "receptions"]]
     cards.sort(key=lambda c: (c.projection or 0.0), reverse=True)
     return PropList(props=cards[:limit], count=len(cards), disclaimer=DISCLAIMER)
 
