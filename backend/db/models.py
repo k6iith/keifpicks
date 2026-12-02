@@ -538,3 +538,61 @@ class ModelArtifact(Base):
 
     def __repr__(self) -> str:
         return f"<ModelArtifact {self.filename} trained_at={self.trained_at}>"
+
+
+# ---------------------------------------------------------------------------
+# PickResult
+# ---------------------------------------------------------------------------
+
+class PickResult(Base):
+    """
+    The pick the dashboard showed for a prop (side, line, rating), frozen at
+    kickoff, and how it turned out once the game went final.
+
+    Rows are written while the game is still upcoming (refreshed each time the
+    cards are rebuilt) and stop changing at kickoff, so a pick is graded on
+    what a user actually saw before the game, never on a later re-prediction.
+    Games that finished before this table existed are backfilled from the
+    last prediction made before kickoff (source = "backfill").
+    """
+    __tablename__ = "pick_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    player_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("players.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    game_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("games.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    prop_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    season: Mapped[int] = mapped_column(Integer, nullable=False)
+    week: Mapped[int] = mapped_column(Integer, nullable=False)
+    player_name: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    position: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+
+    side: Mapped[str] = mapped_column(String(10), nullable=False)       # over / under / yes
+    line: Mapped[float] = mapped_column(Float, nullable=False)
+    projection: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    side_probability: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # model's chance the side hits
+    odds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # American odds for the side
+    book: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    real_line: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    rating: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)  # optimal / lean / not_optimal
+    play_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(20), default="live", nullable=False)  # live / backfill
+    locked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    actual: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    result: Mapped[Optional[str]] = mapped_column(String(10), nullable=True, index=True)  # hit / miss / push / void
+    graded_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("player_id", "game_id", "prop_type", name="uq_pick_player_game_prop"),
+        Index("ix_pick_season_week", "season", "week"),
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"<PickResult {self.player_name} {self.prop_type} {self.side} {self.line} "
+            f"-> {self.result}>"
+        )
