@@ -67,7 +67,14 @@ def _build_prop_cards(
     db: Session,
     game_ids: List[int],
     prop_types: Optional[List[str]] = None,
+    predictions: Optional[List[Prediction]] = None,
+    market_lines: Optional[List[MarketLine]] = None,
 ) -> List[PropCard]:
+    """
+    Cards for these games. predictions / market_lines override what's loaded
+    from the database; the track record uses that to rebuild the card a past
+    game showed from the predictions and lines that existed before kickoff.
+    """
     from sqlalchemy import and_, or_
 
     stmt = (
@@ -94,7 +101,10 @@ def _build_prop_cards(
     # (e.g. his receptions when his rushing yards is the page being viewed).
     # The requested prop_types are applied at the end.
 
-    predictions = db.execute(stmt).scalars().unique().all()
+    if predictions is None:
+        predictions = db.execute(stmt).scalars().unique().all()
+    else:
+        predictions = [p for p in predictions if p.prop_type not in HIDDEN_PROP_TYPES]
 
     # Hide anyone the latest injury report rules out of this game. Predictions
     # are only regenerated Tuesday/Friday, but injury reports are ingested
@@ -107,8 +117,9 @@ def _build_prop_cards(
         return []
 
     # Fetch available market lines
-    ml_stmt = select(MarketLine).where(MarketLine.game_id.in_(game_ids))
-    market_lines = db.execute(ml_stmt).scalars().all()
+    if market_lines is None:
+        ml_stmt = select(MarketLine).where(MarketLine.game_id.in_(game_ids))
+        market_lines = db.execute(ml_stmt).scalars().all()
 
     ml_lookup = {}
     for ml in market_lines:
@@ -302,6 +313,14 @@ def _cached_cards(db: Session, game_ids: List[int]) -> List[PropCard]:
             return _card_cache["cards"]  # type: ignore[return-value]
         cards = _build_prop_cards(db, game_ids)
         _card_cache.update(key=key, at=time.monotonic(), cards=cards)
+        # Freeze what each upcoming card shows so the track record can grade it
+        # after the game (rows stop updating at kickoff).
+        try:
+            from backend.models.track_record import record_picks
+            record_picks(db, cards)
+        except Exception as exc:
+            db.rollback()
+            logger.warning("Couldn't record picks for the track record: %s", exc)
         return cards
 
 

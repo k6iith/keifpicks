@@ -32,6 +32,7 @@ from backend.ingestion.odds import ingest_market_lines
 from backend.ingestion.nfl_data import ingest_cb_snap_counts, ingest_schedule, ingest_players, ingest_player_stats
 from backend.ingestion.espn_sync import sync_espn_rosters_and_depth_charts
 from backend.models.performance import score_completed_games
+from backend.models.track_record import refresh_track_record
 from backend.models.retrain import latest_model_trained_at, restore_models_from_db, retrain_all_models
 
 logger = logging.getLogger(__name__)
@@ -485,6 +486,7 @@ def run_scoring_job():
     try:
         res = score_completed_games(db)
         logger.info("Scoring completed: %s", res)
+        logger.info("Pick track record: %s", refresh_track_record(db, force=True))
     except Exception as exc:
         logger.error("Error during scoring job: %s", exc)
     finally:

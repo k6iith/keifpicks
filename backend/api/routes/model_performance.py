@@ -15,6 +15,7 @@ from backend.api.schemas import CalibrationData, CalibrationPoint, ModelPerforma
 from backend.db.database import get_db
 from backend.db.models import ModelPerformance
 from backend.models.performance import check_performance_degradation
+from backend.models.track_record import refresh_track_record, summarize
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Model Performance"])
@@ -122,3 +123,33 @@ def get_model_alerts(db: Session = Depends(get_db)):
     """
     alerts = check_performance_degradation(db)
     return {"alerts": alerts, "count": len(alerts)}
+
+
+# ---------------------------------------------------------------------------
+# GET /api/model/track-record
+# ---------------------------------------------------------------------------
+@router.get(
+    "/model/track-record",
+    summary="How often the model's picks hit",
+)
+def get_track_record(
+    season: Optional[int] = Query(None, description="Season year (default: latest graded)"),
+    prop_type: Optional[str] = Query(None, description="Only this market"),
+    real_lines_only: bool = Query(False, description="Only picks made against a real sportsbook line"),
+    db: Session = Depends(get_db),
+):
+    """
+    Every pick the dashboard showed (side + line, frozen at kickoff), graded
+    against the box score: hits, misses and pushes overall and broken down by
+    market, play rating, side, model confidence, line source and week, plus
+    the most recent results. Hit rate excludes pushes and players who didn't
+    play.
+    """
+    try:
+        refresh_track_record(db)  # throttled; picks up newly final games
+    except Exception as exc:
+        db.rollback()
+        logger.error("Track record refresh failed: %s", exc)
+    data = summarize(db, season=season, prop_type=prop_type, real_lines_only=real_lines_only)
+    data["disclaimer"] = DISCLAIMER
+    return data

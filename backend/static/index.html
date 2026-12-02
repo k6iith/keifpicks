@@ -208,6 +208,24 @@
           <h2 class="font-serif text-lg text-white">Model accuracy</h2>
           <p class="text-sm text-slate-400 mt-1">Gradient-boosted models (scikit-learn HistGradientBoosting), retrained weekly. Lower error is better.</p>
         </div>
+
+        <!-- Pick track record: how often the side the model picked actually hit -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              <h3 class="font-serif text-[15px] text-slate-200">Pick track record</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Every pick shown on the board (side + line, locked at kickoff), graded against the box score. Pushes and players who didn't play don't count.</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs">
+              <select id="tr-season" class="bg-ink-900 border border-ink-800 rounded-md px-2 py-1 text-slate-300 focus:outline-none" hidden></select>
+              <label class="flex items-center gap-1.5 text-slate-400 select-none cursor-pointer" title="Only picks made against a real sportsbook line (not the model's fallback line)">
+                <input id="tr-real" type="checkbox" class="accent-slate-300"> Sportsbook lines only
+              </label>
+            </div>
+          </div>
+          <div id="track-record"><div class="border border-ink-800 rounded-lg bg-ink-900 px-4 py-6 text-sm text-slate-500">Loading…</div></div>
+        </div>
+
         <div>
           <div class="flex items-baseline justify-between gap-3 mb-2">
             <h3 class="font-serif text-[15px] text-slate-200">This season, scored weeks</h3>
@@ -454,7 +472,7 @@
           (p.safer_pick_detail ? ' <span class="text-slate-500">(' + esc(p.safer_pick_detail) + ')</span>' : '') + '</div>'
         : '';
       return '<div class="text-slate-100 font-medium mb-2">' + esc(p.play_summary || 'Play factors') + '</div>' +
-        factorList(p) + safer +
+        factorList(p) + safer + marketRecordLine(p) +
         '<div class="mt-2 text-slate-500">Sample: ' + (p.sample_size || '—') + ' games' + (p.model_confidence ? ' · Confidence ' + p.model_confidence + '%' : '') + '</div>';
     }
 
@@ -745,6 +763,7 @@
 
     let modelLoaded = false;
     async function loadModel() {
+      loadTrackRecord();
       if (modelLoaded) return;
       const el = $('model-live');
       try {
@@ -790,6 +809,140 @@
       }
     }
 
+    // ---- pick track record ------------------------------------------------
+
+    const SIDE_NAMES = { over: 'Over picks', under: 'Under picks', yes: 'Yes (anytime TD)' };
+    const SOURCE_NAMES = { sportsbook: 'Sportsbook line', model: 'Model line (no book posted)' };
+    const pct = v => v == null ? '—' : (Math.round(v * 1000) / 10).toFixed(1) + '%';
+    const recordText = g => g.hits + '–' + g.misses + (g.pushes ? '–' + g.pushes : '');
+    let trackRecord = null;          // unfiltered, current season: feeds the "Why" panels
+    let trackReqId = 0;
+
+    // Hit rate with a meter; the tick marks break-even at -110 odds.
+    function rateMeter(g, breakeven) {
+      const r = g.hit_rate;
+      const good = r != null && r >= breakeven;
+      const fill = r == null ? 0 : Math.max(0, Math.min(100, r * 100));
+      return '<div class="flex items-center gap-2.5 justify-end">' +
+        '<span class="w-12 text-right ' + (r == null ? 'text-slate-500' : 'text-slate-100') + '">' + pct(r) + '</span>' +
+        '<span class="relative hidden sm:block w-28 h-1.5 rounded-full bg-ink-800" aria-hidden="true">' +
+          '<span class="absolute inset-y-0 left-0 rounded-full ' + (good ? 'bg-emerald-500' : 'bg-amber-500') + '" style="width:' + fill + '%"></span>' +
+          '<span class="absolute -top-1 -bottom-1 w-px bg-slate-400" style="left:' + (breakeven * 100) + '%"></span>' +
+        '</span></div>';
+    }
+
+    function groupTable(title, groups, label, breakeven) {
+      if (!groups || !groups.length) return '';
+      return '<div class="border border-ink-800 rounded-lg bg-ink-900 overflow-x-auto">' +
+        '<table class="w-full text-sm num"><thead class="text-xs text-slate-500 border-b border-ink-800"><tr>' +
+        '<th class="text-left font-medium py-2 px-4">' + esc(title) + '</th>' +
+        '<th class="text-right font-medium py-2 px-3" title="Hits–misses(–pushes)">Record</th>' +
+        '<th class="text-right font-medium py-2 px-4">Hit rate</th></tr></thead><tbody class="divide-y divide-ink-800">' +
+        groups.map(g => '<tr title="' + esc(label(g.key)) + ': ' + g.hits + ' hits, ' + g.misses + ' misses' + (g.pushes ? ', ' + g.pushes + ' pushes' : '') + '">' +
+          '<td class="py-2 px-4">' + esc(label(g.key)) + '</td>' +
+          '<td class="text-right px-3 text-slate-400 whitespace-nowrap">' + recordText(g) + '</td>' +
+          '<td class="px-4">' + rateMeter(g, breakeven) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+    }
+
+    function statTile(label, value, sub) {
+      return '<div class="border border-ink-800 rounded-lg bg-ink-900 px-4 py-3">' +
+        '<div class="text-xs text-slate-500">' + label + '</div>' +
+        '<div class="text-2xl text-white num mt-0.5">' + value + '</div>' +
+        (sub ? '<div class="text-xs text-slate-500 mt-0.5 num">' + sub + '</div>' : '') + '</div>';
+    }
+
+    function renderTrackRecord(d) {
+      const el = $('track-record');
+      const o = d.overall || {};
+      const be = d.breakeven_rate || 0.524;
+      const sel = $('tr-season');
+      if ((d.seasons || []).length > 1 && !sel.options.length) {
+        sel.innerHTML = d.seasons.map(s => '<option value="' + s + '">' + s + '</option>').join('');
+        sel.hidden = false;
+      }
+      if (d.season != null && sel.options.length) sel.value = d.season;
+      if (!o.picks) {
+        el.innerHTML = '<div class="border border-ink-800 rounded-lg bg-ink-900 px-4 py-6 text-sm text-slate-500">' +
+          (d.pending ? d.pending + ' picks are waiting on final box scores. ' : 'No graded picks yet. ') +
+          'Picks are graded once their games go final.</div>';
+        return;
+      }
+      const best = (d.by_market || []).filter(g => g.hits + g.misses >= 10)
+        .sort((a, b) => b.hit_rate - a.hit_rate)[0];
+      el.innerHTML =
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+          statTile('Hit rate', pct(o.hit_rate), (o.hit_rate >= be ? 'Above' : 'Below') + ' the ' + pct(be) + ' break-even at -110') +
+          statTile('Record', recordText(o), o.picks + ' graded pick' + (o.picks === 1 ? '' : 's') + (o.pushes ? ' incl. pushes' : '')) +
+          statTile('Best market', best ? esc(MARKET_NAMES[best.key] || best.key) : '—', best ? pct(best.hit_rate) + ' · ' + recordText(best) : 'Needs 10+ picks') +
+          statTile('Pending', String(d.pending || 0), 'Awaiting final box scores') +
+        '</div>' +
+        '<p class="text-xs text-slate-500 mt-2">Bars: <span class="text-emerald-400">green</span> at or above break-even, <span class="text-amber-400">amber</span> below; the tick marks ' + pct(be) + '.</p>' +
+        '<div class="grid gap-3 lg:grid-cols-2 mt-3">' +
+          groupTable('Market', d.by_market, k => MARKET_NAMES[k] || k, be) +
+          groupTable('Play rating', d.by_rating, k => (RATING[k] || [k])[0], be) +
+          groupTable('Model confidence', d.by_confidence, k => k + ' chance', be) +
+          groupTable('Side', d.by_side, k => SIDE_NAMES[k] || k, be) +
+          groupTable('Line', d.by_line_source, k => SOURCE_NAMES[k] || k, be) +
+          groupTable('Week', d.by_week, k => 'Week ' + k, be) +
+        '</div>' +
+        recentResults(d.recent || []);
+    }
+
+    function recentResults(list) {
+      if (!list.length) return '';
+      const mark = { hit: ['✓', 'text-emerald-400', 'Hit'], miss: ['✗', 'text-red-400', 'Miss'], push: ['–', 'text-slate-400', 'Push'] };
+      return '<details class="mt-3 border border-ink-800 rounded-lg bg-ink-900"><summary class="cursor-pointer select-none px-4 py-2.5 text-sm text-slate-300 hover:text-white">Recent results <span class="text-slate-500">(' + list.length + ')</span></summary>' +
+        '<div class="overflow-x-auto"><table class="w-full text-sm num whitespace-nowrap"><thead class="text-xs text-slate-500 border-y border-ink-800"><tr>' +
+        '<th class="text-left font-medium py-2 px-4">Result</th><th class="text-left font-medium py-2 px-3">Player</th><th class="text-left font-medium py-2 px-3">Pick</th>' +
+        '<th class="text-right font-medium py-2 px-3">Proj.</th><th class="text-right font-medium py-2 px-3">Actual</th><th class="text-left font-medium py-2 px-4">Rating</th></tr></thead>' +
+        '<tbody class="divide-y divide-ink-800">' + list.map(r => {
+          const m = mark[r.result] || ['·', 'text-slate-500', r.result];
+          const side = r.side === 'yes' ? 'Yes' : (r.side === 'over' ? 'Over ' : 'Under ') + r.line;
+          const rt = RATING[r.rating] || [r.rating || '—', 'text-slate-500'];
+          return '<tr><td class="py-2 px-4"><span class="' + m[1] + '" aria-hidden="true">' + m[0] + '</span> <span class="text-slate-300">' + m[2] + '</span></td>' +
+            '<td class="px-3">' + esc(r.player_name || '') + ' <span class="text-slate-500">' + esc(r.position || '') + ' · Wk ' + r.week + '</span></td>' +
+            '<td class="px-3">' + esc(MARKETS[r.prop_type] || r.prop_type) + ' ' + esc(side) + (r.real_line ? '' : ' <span class="text-slate-500" title="Model line: no sportsbook line was posted">*</span>') + '</td>' +
+            '<td class="text-right px-3 text-slate-400">' + fmtNum(r.projection) + '</td>' +
+            '<td class="text-right px-3">' + fmtNum(r.actual, r.actual % 1 ? 1 : 0) + '</td>' +
+            '<td class="px-4 ' + rt[1] + '">' + esc(rt[0]) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p class="px-4 py-2 text-xs text-slate-500 border-t border-ink-800">* Model line: no sportsbook had posted a line for this prop.</p></details>';
+    }
+
+    async function loadTrackRecord() {
+      const id = ++trackReqId;
+      const u = new URLSearchParams();
+      const season = $('tr-season').value;
+      if (season) u.set('season', season);
+      if ($('tr-real').checked) u.set('real_lines_only', 'true');
+      try {
+        const d = await getJSON('/api/model/track-record' + (u.toString() ? '?' + u : ''));
+        if (id !== trackReqId) return;
+        renderTrackRecord(d);
+      } catch (err) {
+        console.error('track record', err);
+        $('track-record').innerHTML = '<div class="border border-ink-800 rounded-lg bg-ink-900 px-4 py-6 text-sm text-slate-500">Couldn\'t load the track record.</div>';
+      }
+    }
+
+    // Current-season record per market, shown in each prop's "Why" panel.
+    async function loadTrackSummary() {
+      try {
+        trackRecord = await getJSON('/api/model/track-record');
+        if (state.view === 'props') renderTable();
+      } catch (err) { console.error('track summary', err); }
+    }
+
+    function marketRecordLine(p) {
+      const g = trackRecord && (trackRecord.by_market || []).find(x => x.key === p.prop_type);
+      if (!g || g.hits + g.misses < 1) return '';
+      const name = MARKETS[p.prop_type] || p.prop_type;
+      const rg = p.play_rating && (trackRecord.by_rating || []).find(x => x.key === p.play_rating);
+      return '<div class="mt-2 text-slate-400">Model\'s record on ' + esc(name) + ' this season: <span class="text-slate-200 num">' + recordText(g) + ' (' + pct(g.hit_rate) + ')</span>' +
+        (rg && rg.hits + rg.misses ? ' · ' + esc(RATING[p.play_rating][0]) + ' picks overall: <span class="text-slate-200 num">' + pct(rg.hit_rate) + '</span>' : '') + '</div>';
+    }
+
     // ---- view switching & wiring ------------------------------------------
 
     function setView(view) {
@@ -826,6 +979,7 @@
     ['position-filter', 'prop-type-filter', 'rating-filter', 'sort-select', 'optimal-sort'].forEach(id => $(id).addEventListener('change', refresh));
     $('hide-started').addEventListener('change', () => { renderSchedule(); refresh(); });
     $('load-more').addEventListener('click', () => loadTable(true));
+    ['tr-season', 'tr-real'].forEach(id => $(id).addEventListener('change', loadTrackRecord));
     document.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
     $('schedule-aside').addEventListener('click', e => {
       const b = e.target.closest('.game-btn, .game-chip');
@@ -846,6 +1000,7 @@
       $('search-clear').hidden = !$('search-input').value;
       loadWeekBadge();
       loadPlayOfWeek();
+      loadTrackSummary();
       await loadSchedule();   // the table needs to know which games have started
       setView(state.view);
       markCurrentGame();
